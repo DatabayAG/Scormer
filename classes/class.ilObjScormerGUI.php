@@ -856,6 +856,8 @@ document.addEventListener('DOMContentLoaded', function () {
         $scormerUrl = $this->ScormerBaseUrl;
         $ilUser = $DIC->user();
 
+		$url = ilLink::_getStaticLink((int) $_GET['ref_id'], $this->getType());
+		$url = substr($url, 0, strpos($url, 'goto.php'));
         $postFields = array_merge([
             'access_key' => $accessKey,
             'role' => $role,
@@ -865,8 +867,10 @@ document.addEventListener('DOMContentLoaded', function () {
             'session_id' => session_id(),
             'ref_id' => $_GET['ref_id'],
             'title' => $this->object->getTitle(),
-            'goto_link' => ilLink::_getStaticLink((int) $_GET['ref_id'], $this->getType()),
-        ], $this->getAiFieldsForToken());
+            //'goto_link' => ilLink::_getStaticLink((int) $_GET['ref_id'], $this->getType()),
+            'goto_link' => $url.'goto.php?target=' . $this->getType() . '_' . $_GET['ref_id'],
+
+		], $this->getAiFieldsForToken());
 
         // --- Token vom Scormer anfordern ---
         $ch = curl_init($scormerUrl . '/api/auth/token');
