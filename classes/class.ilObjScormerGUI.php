@@ -865,7 +865,7 @@ document.addEventListener('DOMContentLoaded', function () {
             'session_id' => session_id(),
             'ref_id' => $_GET['ref_id'],
             'title' => $this->object->getTitle(),
-            'goto_link' => 'https://' . $_SERVER['HTTP_HOST'] . '/goto.php?target=' . $this->getType() . '_' . $_GET['ref_id'],
+            'goto_link' => ilLink::_getStaticLink((int) $_GET['ref_id'], $this->getType()),
         ], $this->getAiFieldsForToken());
 
         // --- Token vom Scormer anfordern ---
