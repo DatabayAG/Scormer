@@ -570,7 +570,7 @@ class ilObjScormerGUI extends ilObjectPluginGUI
         $this->tabs->activateTab("showContent"); // optional
         #$html = "<h2>Hallo aus dem Deeplink</h2>";
         #$this->tpl->setContent($html);
-	$this->showContent();
+        $this->showContent();
     }
 
     /**
@@ -732,10 +732,64 @@ class ilObjScormerGUI extends ilObjectPluginGUI
         $this->tpl->setContent($html);
     }
 
+    function showEdit()
+    {
+        $this->tabs->activateTab("showEdit");
+
+        $data = $this->getOrCreateProjectData();
+
+        // Rolle: 'editor' für Vollzugriff, 'preview' für reine Vorschau
+        $role = 'editor';
+        $accessKey = $this->ScormerAccessKeyEditor; // Passender Key für die Rolle aus config/app.php
+
+        #$tpl->setContent($token);return;
+
+        $scormerUrl = $this->ScormerBaseUrl;
+        $projectUuid = $data["uuid"];
+        $token = $this->getToken($role, $accessKey, $projectUuid);
+
+        $myUserId = '5';
+        $myUserName = 'JohnDoe';
+
+        if ($token === '') {
+            $html = 'Kein Token in der Antwort erhalten';
+        } else {
+
+            $go = $scormerUrl . '/' . $projectUuid . '/edit?token=' . $token;
+            $html = "<iframe id='scormer-edit-frame' src='" . $go . "' style='width: 100%;xheight: 700px;'></iframe>";
+
+            $html .= "<script>
+
+            window.addEventListener('message', function (event) {
+            console.log(event);
+                    // Origin des Scormer-Servers prüfen
+                    if (event.origin !== 'https://scormer.iliasnet.de'
+                        && event.origin !== 'https://scormer.invorbereitung.de') {
+                        return;
+                    }
+                    if (event.data && event.data.type === 'IFRAME_RESIZE') {
+                        var iframe = document.getElementById('scormer-edit-frame');
+                        var height = event.data.payload && event.data.payload.height;
+                        if (iframe && height > 0) {
+                            iframe.style.height = height + 'px';
+                        }
+                        return;
+                    }
+                        
+                    if (event.data && event.data.type === 'EXPORT_DONE') {
+                        window.location = event.data.payload.goto;
+                    }
+                });
+             </script>";
+        }
+        $this->tpl->setContent($html);
+    }
+
+
     /**
      * Show content
      */
-    function showEdit()
+    function showEditOld()
     {
         $this->tabs->activateTab("showEdit");
 
@@ -856,8 +910,8 @@ document.addEventListener('DOMContentLoaded', function () {
         $scormerUrl = $this->ScormerBaseUrl;
         $ilUser = $DIC->user();
 
-		$url = ilLink::_getStaticLink((int) $_GET['ref_id'], $this->getType());
-		$url = substr($url, 0, strpos($url, 'goto.php'));
+        $url = ilLink::_getStaticLink((int) $_GET['ref_id'], $this->getType());
+        $url = substr($url, 0, strpos($url, 'goto.php'));
         $postFields = array_merge([
             'access_key' => $accessKey,
             'role' => $role,
@@ -868,9 +922,9 @@ document.addEventListener('DOMContentLoaded', function () {
             'ref_id' => $_GET['ref_id'],
             'title' => $this->object->getTitle(),
             //'goto_link' => ilLink::_getStaticLink((int) $_GET['ref_id'], $this->getType()),
-            'goto_link' => $url.'goto.php?target=' . $this->getType() . '_' . $_GET['ref_id'],
+            'goto_link' => $url . 'goto.php?target=' . $this->getType() . '_' . $_GET['ref_id'],
 
-		], $this->getAiFieldsForToken());
+        ], $this->getAiFieldsForToken());
 
         // --- Token vom Scormer anfordern ---
         $ch = curl_init($scormerUrl . '/api/auth/token');
