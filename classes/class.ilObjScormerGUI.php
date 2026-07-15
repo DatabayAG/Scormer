@@ -104,6 +104,7 @@ class ilObjScormerGUI extends ilObjectPluginGUI
         switch ($cmd) {
             case "showEdit":
             case "showContent":
+            case "openEdit":
                 $this->checkPermission("write");
                 $this->$cmd();
                 break;
@@ -754,16 +755,24 @@ class ilObjScormerGUI extends ilObjectPluginGUI
         if ($token === '') {
             $html = 'Kein Token in der Antwort erhalten';
         } else {
+            $openEditUrl = $this->ctrl->getLinkTarget($this, "openEdit");
+            $parsedScormerUrl = parse_url($this->ScormerBaseUrl);
+            $scormerOrigin = ($parsedScormerUrl['scheme'] ?? 'https') . '://' . ($parsedScormerUrl['host'] ?? '');
 
             $go = $scormerUrl . '/' . $projectUuid . '/edit?v=2&token=' . $token;
             $html = "<iframe id='scormer-edit-frame' src='" . $go . "' style='width: 100%;xheight: 700px;'></iframe>";
 
             $html .= "<script>
 
+            function openScormerEditorWindow() {
+                window.open('" . $openEditUrl . "', 'scormereditor', 'resizable=yes');
+            }
+
             window.addEventListener('message', function (event) {
             console.log(event);
                     // Origin des Scormer-Servers prüfen
-                    if (event.origin !== 'https://scormer.iliasnet.de'
+                    if (event.origin !== '" . $scormerOrigin . "'
+                        && event.origin !== 'https://scormer.iliasnet.de'
                         && event.origin !== 'https://scormer.invorbereitung.de') {
                         return;
                     }
@@ -775,7 +784,10 @@ class ilObjScormerGUI extends ilObjectPluginGUI
                         }
                         return;
                     }
-                        
+                    if (event.data && event.data.type === 'OPEN_EDITOR') {
+                        openScormerEditorWindow();
+                        return;
+                    }
                     if (event.data && event.data.type === 'EXPORT_DONE') {
                         window.location = event.data.payload.goto;
                     }
@@ -783,6 +795,28 @@ class ilObjScormerGUI extends ilObjectPluginGUI
              </script>";
         }
         $this->tpl->setContent($html);
+    }
+
+    function openEdit(): void
+    {
+        $data = $this->getOrCreateProjectData();
+
+        $role = 'editor';
+        $accessKey = $this->ScormerAccessKeyEditor;
+        $projectUuid = $data["uuid"];
+        $token = $this->getToken($role, $accessKey, $projectUuid);
+
+        if ($token === '') {
+            $this->tpl->setOnScreenMessage('failure', 'Kein Token in der Antwort erhalten', true);
+            $this->ctrl->redirect($this, 'showEdit');
+            return;
+        }
+
+        $go = rtrim($this->ScormerBaseUrl, '/')
+            . '/' . $projectUuid
+            . '/edit?v=2&token=' . urlencode($token);
+
+        ilUtil::redirect($go);
     }
 
 
