@@ -755,7 +755,7 @@ class ilObjScormerGUI extends ilObjectPluginGUI
             $html = 'Kein Token in der Antwort erhalten';
         } else {
 
-            $go = $scormerUrl . '/' . $projectUuid . '/edit?token=' . $token;
+            $go = $scormerUrl . '/' . $projectUuid . '/edit?v=2&token=' . $token;
             $html = "<iframe id='scormer-edit-frame' src='" . $go . "' style='width: 100%;xheight: 700px;'></iframe>";
 
             $html .= "<script>
