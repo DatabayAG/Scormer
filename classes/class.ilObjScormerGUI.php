@@ -814,7 +814,7 @@ class ilObjScormerGUI extends ilObjectPluginGUI
 
         $go = rtrim($this->ScormerBaseUrl, '/')
             . '/' . $projectUuid
-            . '/edit?v=2&token=' . urlencode($token);
+            . '/?token=' . urlencode($token);
 
         ilUtil::redirect($go);
     }
