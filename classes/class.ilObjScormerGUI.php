@@ -711,12 +711,14 @@ class ilObjScormerGUI extends ilObjectPluginGUI
 
         $scormerUrl = $this->ScormerBaseUrl;
         $projectUuid = $data["uuid"];
-        $capability = $this->getPreviewCapability($accessKey, $projectUuid);
+        $capabilityData = $this->getPreviewCapabilityData($accessKey, $projectUuid);
 
-        if ($capability === '') {
+        if ($capabilityData === null) {
             $html = 'Keine Preview-Capability in der Antwort erhalten';
         } else {
-            $go = $scormerUrl . '/' . $projectUuid . '/preview#access=' . rawurlencode($capability);
+            $go = $scormerUrl . '/' . $projectUuid . '/preview?embed='
+                . rawurlencode($capabilityData['embed_context'])
+                . '#access=' . rawurlencode($capabilityData['capability']);
             $html = "<iframe src='" . htmlspecialchars($go, ENT_QUOTES, 'UTF-8') . "'"
                 . " sandbox='allow-scripts allow-same-origin allow-popups'"
                 . " referrerpolicy='no-referrer'"
@@ -962,7 +964,10 @@ document.addEventListener('DOMContentLoaded', function () {
         return $token;
     }
 
-    private function getPreviewCapability(string $accessKey, string $projectUuid): string
+    /**
+     * @return array{capability: string, embed_context: string}|null
+     */
+    private function getPreviewCapabilityData(string $accessKey, string $projectUuid): ?array
     {
         global $DIC;
 
@@ -994,12 +999,21 @@ document.addEventListener('DOMContentLoaded', function () {
         curl_close($ch);
 
         if ($httpCode !== 201 || $response === false) {
-            return '';
+            return null;
         }
 
         $result = json_decode($response, true);
+        $capability = $result['data']['capability'] ?? '';
+        $embedContext = $result['data']['embed_context'] ?? '';
 
-        return $result['data']['capability'] ?? '';
+        if ($capability === '' || $embedContext === '') {
+            return null;
+        }
+
+        return [
+            'capability' => $capability,
+            'embed_context' => $embedContext,
+        ];
     }
 
     private function uuidv4()
