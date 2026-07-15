@@ -45,6 +45,7 @@ class ilObjScormerGUI extends ilObjectPluginGUI
     protected $ScormerBaseUrl = "https://scormer.iliasnet.de";
     protected $ScormerAccessKeyEditor = "";
     protected $ScormerAccessKeyPreview = "";
+    protected $lastPreviewCapabilityError = "";
     protected $AiTextProvider = "databay";
     protected $AiImageProvider = "databay";
     protected $AiEndpointUrl = "https://api.openai.com/v1/chat/completions";
@@ -714,7 +715,11 @@ class ilObjScormerGUI extends ilObjectPluginGUI
         $capabilityData = $this->getPreviewCapabilityData($accessKey, $projectUuid);
 
         if ($capabilityData === null) {
-            $html = 'Keine Preview-Capability in der Antwort erhalten';
+            $detail = $this->lastPreviewCapabilityError !== ''
+                ? ' (' . $this->lastPreviewCapabilityError . ')'
+                : '';
+            $html = 'Keine Preview-Capability in der Antwort erhalten'
+                . htmlspecialchars($detail, ENT_QUOTES, 'UTF-8');
         } else {
             $go = $scormerUrl . '/' . $projectUuid . '/preview?embed='
                 . rawurlencode($capabilityData['embed_context'])
@@ -917,8 +922,6 @@ document.addEventListener('DOMContentLoaded', function () {
         $scormerUrl = $this->ScormerBaseUrl;
         $ilUser = $DIC->user();
 
-        $url = ilLink::_getStaticLink((int) $_GET['ref_id'], $this->getType());
-        $url = substr($url, 0, strpos($url, 'goto.php'));
         $postFields = array_merge([
             'access_key' => $accessKey,
             'role' => $role,
@@ -928,8 +931,7 @@ document.addEventListener('DOMContentLoaded', function () {
             'session_id' => session_id(),
             'ref_id' => $_GET['ref_id'],
             'title' => $this->object->getTitle(),
-            //'goto_link' => ilLink::_getStaticLink((int) $_GET['ref_id'], $this->getType()),
-            'goto_link' => $url . 'goto.php?target=' . $this->getType() . '_' . $_GET['ref_id'],
+            'goto_link' => $this->buildIliasGotoLink(),
 
         ], $this->getAiFieldsForToken());
 
@@ -971,18 +973,22 @@ document.addEventListener('DOMContentLoaded', function () {
     {
         global $DIC;
 
+        $this->lastPreviewCapabilityError = '';
         $scormerUrl = $this->ScormerBaseUrl;
         $ilUser = $DIC->user();
 
-        $url = ilLink::_getStaticLink((int) $_GET['ref_id'], $this->getType());
-        $url = substr($url, 0, strpos($url, 'goto.php'));
+        if ($accessKey === '') {
+            $this->lastPreviewCapabilityError = 'Preview-API-Key ist nicht konfiguriert';
+            return null;
+        }
+
         $postFields = [
             'access_key' => $accessKey,
             'user_id' => (string) $ilUser->getId(),
             'user_name' => $ilUser->getLogin(),
             'project_uuid' => $projectUuid,
             'ref_id' => $_GET['ref_id'],
-            'goto_link' => $url . 'goto.php?target=' . $this->getType() . '_' . $_GET['ref_id'],
+            'goto_link' => $this->buildIliasGotoLink(),
         ];
 
         $ch = curl_init($scormerUrl . '/api/auth/preview-capability');
@@ -999,6 +1005,7 @@ document.addEventListener('DOMContentLoaded', function () {
         curl_close($ch);
 
         if ($httpCode !== 201 || $response === false) {
+            $this->lastPreviewCapabilityError = $this->formatScormerApiError($httpCode, $response);
             return null;
         }
 
@@ -1007,6 +1014,7 @@ document.addEventListener('DOMContentLoaded', function () {
         $embedContext = $result['data']['embed_context'] ?? '';
 
         if ($capability === '' || $embedContext === '') {
+            $this->lastPreviewCapabilityError = 'Antwort ohne capability oder embed_context';
             return null;
         }
 
@@ -1014,6 +1022,60 @@ document.addEventListener('DOMContentLoaded', function () {
             'capability' => $capability,
             'embed_context' => $embedContext,
         ];
+    }
+
+    private function buildIliasGotoLink(): string
+    {
+        $refId = (int) ($_GET['ref_id'] ?? 0);
+        $staticLink = ilLink::_getStaticLink($refId, $this->getType());
+        $gotoPos = strpos($staticLink, 'goto.php');
+
+        if ($gotoPos !== false) {
+            $base = substr($staticLink, 0, $gotoPos);
+        } else {
+            $parts = parse_url($staticLink);
+            if (is_array($parts) && !empty($parts['scheme']) && !empty($parts['host'])) {
+                $port = isset($parts['port']) ? ':' . $parts['port'] : '';
+                $path = (string) ($parts['path'] ?? '/');
+                $dir = preg_replace('#/[^/]*$#', '/', $path) ?: '/';
+                $base = $parts['scheme'] . '://' . $parts['host'] . $port . $dir;
+            } else {
+                $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+                $host = (string) ($_SERVER['HTTP_HOST'] ?? 'localhost');
+                $base = $scheme . '://' . $host . '/';
+            }
+        }
+
+        $base = rtrim($this->normalizeGotoLinkSchemeToHttps($base), '/') . '/';
+
+        return $base . 'goto.php?target=' . $this->getType() . '_' . $refId;
+    }
+
+    private function normalizeGotoLinkSchemeToHttps(string $url): string
+    {
+        if (str_starts_with(strtolower($url), 'http://')) {
+            return 'https://' . substr($url, 7);
+        }
+
+        return $url;
+    }
+
+    /**
+     * @param string|false $response
+     */
+    private function formatScormerApiError(int $httpCode, $response): string
+    {
+        $message = 'HTTP ' . $httpCode;
+
+        if (is_string($response) && $response !== '') {
+            $result = json_decode($response, true);
+            $apiMessage = $result['error']['message'] ?? '';
+            if (is_string($apiMessage) && $apiMessage !== '') {
+                $message .= ': ' . $apiMessage;
+            }
+        }
+
+        return $message;
     }
 
     private function uuidv4()
