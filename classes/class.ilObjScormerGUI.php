@@ -706,28 +706,21 @@ class ilObjScormerGUI extends ilObjectPluginGUI
 
         $data = $this->getOrCreateProjectData();
 
-        // Rolle: 'editor' für Vollzugriff, 'preview' für reine Vorschau
         $role = 'preview';
-        $accessKey = $this->ScormerAccessKeyPreview; // Passender Key für die Rolle aus config/app.php
-
-
+        $accessKey = $this->ScormerAccessKeyPreview;
 
         $scormerUrl = $this->ScormerBaseUrl;
         $projectUuid = $data["uuid"];
-        $token = $this->getToken($role, $accessKey, $projectUuid);
+        $capability = $this->getPreviewCapability($accessKey, $projectUuid);
 
-        $myUserId = '5';
-        $myUserName = 'JohnDoe';
-
-        if ($token === '') {
-            $html = 'Kein Token in der Antwort erhalten';
+        if ($capability === '') {
+            $html = 'Keine Preview-Capability in der Antwort erhalten';
         } else {
-
-            #$html = $data["uuid"]."<br>".$response;
-
-            $go = $scormerUrl . '/' . $projectUuid . '?token=' . $token;
-            #$html = "<a style='display:inline-block;margin: 20px;padding: 20px;border: solid 1px gray;' href='".$go."' target='_blank'>SCORMer - Preview öffnen</a>";
-            $html = "<iframe src='" . $go . "' style='width: 100%;height: 700px;'></iframe>";
+            $go = $scormerUrl . '/' . $projectUuid . '/preview#access=' . rawurlencode($capability);
+            $html = "<iframe src='" . htmlspecialchars($go, ENT_QUOTES, 'UTF-8') . "'"
+                . " sandbox='allow-scripts allow-same-origin allow-popups'"
+                . " referrerpolicy='no-referrer'"
+                . " style='width: 100%;height: 700px;'></iframe>";
         }
 
         $this->tpl->setContent($html);
@@ -737,63 +730,41 @@ class ilObjScormerGUI extends ilObjectPluginGUI
     {
         $this->tabs->activateTab("showEdit");
 
-        $data = $this->getOrCreateProjectData();
+        $openEditUrl = $this->ctrl->getLinkTarget($this, "openEdit");
+        $parsedScormerUrl = parse_url($this->ScormerBaseUrl);
+        $scormerOrigin = ($parsedScormerUrl['scheme'] ?? 'https') . '://' . ($parsedScormerUrl['host'] ?? '');
 
-        // Rolle: 'editor' für Vollzugriff, 'preview' für reine Vorschau
-        $role = 'editor';
-        $accessKey = $this->ScormerAccessKeyEditor; // Passender Key für die Rolle aus config/app.php
+        $html = '<div style="margin: 20px; padding: 30px; border: 1px solid #d0d7de; border-radius: 8px;">'
+            . '<h3 style="margin-top: 0;">SCORMer-Editor</h3>'
+            . '<p>Öffnen Sie den Editor in einem separaten Fenster. Der Editor startet erst nach Ihrem Klick.</p>'
+            . '<button type="button" id="scormer-open-editor" class="btn btn-default btn-primary">'
+            . 'SCORMer – Editor öffnen'
+            . '</button>'
+            . '</div>';
 
-        #$tpl->setContent($token);return;
-
-        $scormerUrl = $this->ScormerBaseUrl;
-        $projectUuid = $data["uuid"];
-        $token = $this->getToken($role, $accessKey, $projectUuid);
-
-        $myUserId = '5';
-        $myUserName = 'JohnDoe';
-
-        if ($token === '') {
-            $html = 'Kein Token in der Antwort erhalten';
-        } else {
-            $openEditUrl = $this->ctrl->getLinkTarget($this, "openEdit");
-            $parsedScormerUrl = parse_url($this->ScormerBaseUrl);
-            $scormerOrigin = ($parsedScormerUrl['scheme'] ?? 'https') . '://' . ($parsedScormerUrl['host'] ?? '');
-
-            $go = $scormerUrl . '/' . $projectUuid . '/edit?v=2&token=' . $token;
-            $html = "<iframe id='scormer-edit-frame' src='" . $go . "' style='width: 100%;xheight: 700px;'></iframe>";
-
-            $html .= "<script>
-
-            function openScormerEditorWindow() {
-                window.open('" . $openEditUrl . "', 'scormereditor', 'resizable=yes');
-            }
+        $html .= "<script>
+            document.getElementById('scormer-open-editor').addEventListener('click', function () {
+                var w = Math.round((screen.width || 1200) * 0.9);
+                var h = Math.round((screen.height || 800) * 0.8);
+                window.open(
+                    '" . $openEditUrl . "',
+                    'scormereditor',
+                    'width=' + w + ',height=' + h + ',resizable=yes'
+                );
+            });
 
             window.addEventListener('message', function (event) {
-            console.log(event);
-                    // Origin des Scormer-Servers prüfen
-                    if (event.origin !== '" . $scormerOrigin . "'
-                        && event.origin !== 'https://scormer.iliasnet.de'
-                        && event.origin !== 'https://scormer.invorbereitung.de') {
-                        return;
-                    }
-                    if (event.data && event.data.type === 'IFRAME_RESIZE') {
-                        var iframe = document.getElementById('scormer-edit-frame');
-                        var height = event.data.payload && event.data.payload.height;
-                        if (iframe && height > 0) {
-                            iframe.style.height = height + 'px';
-                        }
-                        return;
-                    }
-                    if (event.data && event.data.type === 'OPEN_EDITOR') {
-                        openScormerEditorWindow();
-                        return;
-                    }
-                    if (event.data && event.data.type === 'EXPORT_DONE') {
-                        window.location = event.data.payload.goto;
-                    }
-                });
-             </script>";
-        }
+                if (event.origin !== '" . $scormerOrigin . "'
+                    && event.origin !== 'https://scormer.iliasnet.de'
+                    && event.origin !== 'https://scormer.invorbereitung.de') {
+                    return;
+                }
+                if (event.data && event.data.type === 'EXPORT_DONE') {
+                    window.location = event.data.payload.goto;
+                }
+            });
+        </script>";
+
         $this->tpl->setContent($html);
     }
 
@@ -989,6 +960,46 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
         return $token;
+    }
+
+    private function getPreviewCapability(string $accessKey, string $projectUuid): string
+    {
+        global $DIC;
+
+        $scormerUrl = $this->ScormerBaseUrl;
+        $ilUser = $DIC->user();
+
+        $url = ilLink::_getStaticLink((int) $_GET['ref_id'], $this->getType());
+        $url = substr($url, 0, strpos($url, 'goto.php'));
+        $postFields = [
+            'access_key' => $accessKey,
+            'user_id' => (string) $ilUser->getId(),
+            'user_name' => $ilUser->getLogin(),
+            'project_uuid' => $projectUuid,
+            'ref_id' => $_GET['ref_id'],
+            'goto_link' => $url . 'goto.php?target=' . $this->getType() . '_' . $_GET['ref_id'],
+        ];
+
+        $ch = curl_init($scormerUrl . '/api/auth/preview-capability');
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+            CURLOPT_POSTFIELDS => json_encode($postFields),
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 10,
+        ]);
+
+        $response = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($httpCode !== 201 || $response === false) {
+            return '';
+        }
+
+        $result = json_decode($response, true);
+
+        return $result['data']['capability'] ?? '';
     }
 
     private function uuidv4()
