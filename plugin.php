@@ -4,7 +4,7 @@
 $id = "xsco";
 
 // code version; must be changed for all code changes
-define('xsco_version', "1.2.1");
+define('xsco_version', "1.2.2");
 $version = xsco_version;
 
 // ilias min and max version; must always reflect the versions that should

@@ -53,6 +53,7 @@ ai_image_provider#:#AI provider (image)
 ai_provider#:#AI provider
 ai_provider_databay#:#Databay internal AI
 ai_provider_openai#:#OpenAI-compatible endpoint
+ai_provider_anthropic#:#Anthropic / Claude
 ai_endpoint_url#:#Endpoint URL
 ai_api_key#:#API key
 ai_model#:#Model

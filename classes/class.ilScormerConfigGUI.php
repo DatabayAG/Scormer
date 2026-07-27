@@ -133,16 +133,29 @@ document.querySelectorAll('.scormerconfiglink').forEach(function(el) {
 
         $optTextOpenai = new ilRadioOption($pl->txt("ai_provider_openai"), "openai");
 
-        $aiEndpointUrl = new ilTextInputGUI($pl->txt("ai_endpoint_url"), "ai_endpoint_url");
-        $optTextOpenai->addSubItem($aiEndpointUrl);
+        $aiEndpointUrlOpenai = new ilTextInputGUI($pl->txt("ai_endpoint_url"), "ai_endpoint_url");
+        $optTextOpenai->addSubItem($aiEndpointUrlOpenai);
 
-        $aiApiKey = new ilTextInputGUI($pl->txt("ai_api_key"), "ai_api_key");
-        $optTextOpenai->addSubItem($aiApiKey);
+        $aiApiKeyOpenai = new ilTextInputGUI($pl->txt("ai_api_key"), "ai_api_key");
+        $optTextOpenai->addSubItem($aiApiKeyOpenai);
 
-        $aiModel = new ilTextInputGUI($pl->txt("ai_model"), "ai_model");
-        $optTextOpenai->addSubItem($aiModel);
+        $aiModelOpenai = new ilTextInputGUI($pl->txt("ai_model"), "ai_model");
+        $optTextOpenai->addSubItem($aiModelOpenai);
 
         $aiTextProvider->addOption($optTextOpenai);
+
+        $optTextAnthropic = new ilRadioOption($pl->txt("ai_provider_anthropic"), "anthropic");
+
+        $aiEndpointUrlAnthropic = new ilTextInputGUI($pl->txt("ai_endpoint_url"), "ai_endpoint_url");
+        $optTextAnthropic->addSubItem($aiEndpointUrlAnthropic);
+
+        $aiApiKeyAnthropic = new ilTextInputGUI($pl->txt("ai_api_key"), "ai_api_key");
+        $optTextAnthropic->addSubItem($aiApiKeyAnthropic);
+
+        $aiModelAnthropic = new ilTextInputGUI($pl->txt("ai_model"), "ai_model");
+        $optTextAnthropic->addSubItem($aiModelAnthropic);
+
+        $aiTextProvider->addOption($optTextAnthropic);
         $form->addItem($aiTextProvider);
 
         $aiImageSection = new ilFormSectionHeaderGUI();
@@ -245,10 +258,19 @@ document.querySelectorAll('.scormerconfiglink').forEach(function(el) {
         return $config;
     }
 
-    private function normalizeAiProvider(string $provider, string $defaultKey): string
+    private function normalizeAiTextProvider(string $provider): string
+    {
+        if (!in_array($provider, ['databay', 'openai', 'anthropic'], true)) {
+            return self::DEFAULT_CONFIG['ai_text_provider'];
+        }
+
+        return $provider;
+    }
+
+    private function normalizeAiImageProvider(string $provider): string
     {
         if (!in_array($provider, ['databay', 'openai'], true)) {
-            return self::DEFAULT_CONFIG[$defaultKey];
+            return self::DEFAULT_CONFIG['ai_image_provider'];
         }
 
         return $provider;
@@ -278,13 +300,11 @@ document.querySelectorAll('.scormerconfiglink').forEach(function(el) {
         $form = $this->initConfigurationForm();
         if ($form->checkInput()) {
             $existing = $this->readConfiguration();
-            $aiTextProvider = $this->normalizeAiProvider(
-                (string) $form->getInput("ai_text_provider"),
-                'ai_text_provider'
+            $aiTextProvider = $this->normalizeAiTextProvider(
+                (string) $form->getInput("ai_text_provider")
             );
-            $aiImageProvider = $this->normalizeAiProvider(
-                (string) $form->getInput("ai_image_provider"),
-                'ai_image_provider'
+            $aiImageProvider = $this->normalizeAiImageProvider(
+                (string) $form->getInput("ai_image_provider")
             );
             $aiAudioProvider = $this->normalizeAiAudioProvider(
                 (string) $form->getInput("ai_audio_provider")
@@ -403,12 +423,12 @@ document.querySelectorAll('.scormerconfiglink').forEach(function(el) {
         $aiAudioProvider = (string) ($config['ai_audio_provider'] ?? 'databay');
 
         $fields = [
-            'ai_provider' => $aiTextProvider === 'openai' ? 'openai' : 'default',
+            'ai_provider' => $this->mapTextProviderForToken($aiTextProvider),
             'ai_image_provider' => $aiImageProvider === 'openai' ? 'openai' : 'default',
             'ai_audio_provider' => $aiAudioProvider === 'elevenlabs' ? 'elevenlabs' : 'default',
         ];
 
-        if ($aiTextProvider === 'openai') {
+        if (in_array($aiTextProvider, ['openai', 'anthropic'], true)) {
             $fields['ai_endpoint_url'] = rtrim((string) ($config['ai_endpoint_url'] ?? ''), '/');
             $fields['ai_api_key'] = (string) ($config['ai_api_key'] ?? '');
             $fields['ai_model'] = (string) ($config['ai_model'] ?? '');
@@ -427,6 +447,18 @@ document.querySelectorAll('.scormerconfiglink').forEach(function(el) {
         }
 
         return $fields;
+    }
+
+    private function mapTextProviderForToken(string $aiTextProvider): string
+    {
+        if ($aiTextProvider === 'openai') {
+            return 'openai';
+        }
+        if ($aiTextProvider === 'anthropic') {
+            return 'anthropic';
+        }
+
+        return 'default';
     }
 
     private function requestConfigToken(array $config): string

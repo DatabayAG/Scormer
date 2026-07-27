@@ -366,7 +366,7 @@ class ilObjScormerGUI extends ilObjectPluginGUI
         $this->ScormerAccessKeyEditor = (string) $config['scormer_editor_api_key'];
 
         $aiTextProvider = (string) $config['ai_text_provider'];
-        $this->AiTextProvider = in_array($aiTextProvider, ['databay', 'openai'], true)
+        $this->AiTextProvider = in_array($aiTextProvider, ['databay', 'openai', 'anthropic'], true)
             ? $aiTextProvider
             : self::DEFAULT_SCORMER_CONFIG['ai_text_provider'];
 
@@ -887,13 +887,20 @@ document.addEventListener('DOMContentLoaded', function () {
 
     private function getAiFieldsForToken(): array
     {
+        $aiProvider = 'default';
+        if ($this->AiTextProvider === 'openai') {
+            $aiProvider = 'openai';
+        } elseif ($this->AiTextProvider === 'anthropic') {
+            $aiProvider = 'anthropic';
+        }
+
         $fields = [
-            'ai_provider' => $this->AiTextProvider === 'openai' ? 'openai' : 'default',
+            'ai_provider' => $aiProvider,
             'ai_image_provider' => $this->AiImageProvider === 'openai' ? 'openai' : 'default',
             'ai_audio_provider' => $this->AiAudioProvider === 'elevenlabs' ? 'elevenlabs' : 'default',
         ];
 
-        if ($this->AiTextProvider === 'openai') {
+        if (in_array($this->AiTextProvider, ['openai', 'anthropic'], true)) {
             $fields['ai_endpoint_url'] = $this->AiEndpointUrl;
             $fields['ai_api_key'] = $this->AiApiKey;
             $fields['ai_model'] = $this->AiModel;

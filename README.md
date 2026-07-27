@@ -100,10 +100,10 @@ After activation, plugin settings are available under **Administration** → **E
 | **Scormer backend URL** | Base URL of your Scormer instance (required), e.g. `https://scormer.iliasnet.de`                                              |
 | **API key for preview** | Key for read/preview access                                                                                                   |
 | **API key for editing** | Key for write/editor access                                                                                                   |
-| **AI provider (text)** | `Databay-hosted AI` or `OpenAI-compatible endpoint` for slide/text generation e.g. `https://api.openai.com/v1/chat/completions` |
-| **AI provider (image)** | `Databay-hosted AI` or `OpenAI-compatible endpoint` for image generation e.g. `https://api.openai.com/v1/images/generations`    |
-| **Endpoint URL / API key / model** | Text settings — only when text provider is OpenAI-compatible e.g. `gpt-5.4-mini-2026-03-17`                                     |
-| **Image endpoint / API key / model** | Image settings — only when image provider is OpenAI-compatible e.g. `gpt-image-1-mini`                                                          |
+| **AI provider (text)** | `Databay-hosted AI`, `OpenAI-compatible endpoint`, or `Anthropic / Claude` for slide/text generation (and image analysis). OpenAI example: `https://api.openai.com/v1/chat/completions`; Anthropic example: `https://api.anthropic.com/v1/messages` |
+| **AI provider (image)** | `Databay-hosted AI` or `OpenAI-compatible endpoint` for image generation e.g. `https://api.openai.com/v1/images/generations` (Anthropic is not available for image generation) |
+| **Endpoint URL / API key / model** | Text settings — only when text provider is OpenAI-compatible or Anthropic e.g. `gpt-5.4-mini-2026-03-17` or `claude-sonnet-4-20250514` |
+| **Image endpoint / API key / model** | Image settings — only when image provider is OpenAI-compatible e.g. `gpt-image-1-mini` |
 
 Configuration is stored in `Scormer/Scormer_config.json` in the ILIAS file storage.
 
