@@ -1034,28 +1034,12 @@ document.addEventListener('DOMContentLoaded', function () {
     private function buildIliasGotoLink(): string
     {
         $refId = (int) ($_GET['ref_id'] ?? 0);
-        $staticLink = ilLink::_getStaticLink($refId, $this->getType());
-        $gotoPos = strpos($staticLink, 'goto.php');
+        // Wurzel aus ILIAS_HTTP_PATH. ilLink::_getStaticLink() liefert unter ILIAS 9+
+        // /go/{typ}/{ref}; daraus würde /go/xsco/goto.php?target=… und damit ein 404.
+        // Scormer hängt _targetSelect bzw. _userInfo an diese URL. Kein client_id.
+        $base = rtrim($this->normalizeGotoLinkSchemeToHttps((string) ILIAS_HTTP_PATH), '/');
 
-        if ($gotoPos !== false) {
-            $base = substr($staticLink, 0, $gotoPos);
-        } else {
-            $parts = parse_url($staticLink);
-            if (is_array($parts) && !empty($parts['scheme']) && !empty($parts['host'])) {
-                $port = isset($parts['port']) ? ':' . $parts['port'] : '';
-                $path = (string) ($parts['path'] ?? '/');
-                $dir = preg_replace('#/[^/]*$#', '/', $path) ?: '/';
-                $base = $parts['scheme'] . '://' . $parts['host'] . $port . $dir;
-            } else {
-                $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-                $host = (string) ($_SERVER['HTTP_HOST'] ?? 'localhost');
-                $base = $scheme . '://' . $host . '/';
-            }
-        }
-
-        $base = rtrim($this->normalizeGotoLinkSchemeToHttps($base), '/') . '/';
-
-        return $base . 'goto.php?target=' . $this->getType() . '_' . $refId;
+        return $base . '/goto.php?target=' . $this->getType() . '_' . $refId;
     }
 
     private function normalizeGotoLinkSchemeToHttps(string $url): string
