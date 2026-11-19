@@ -1216,6 +1216,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 self::repoChildren($ilAccess, $DIC);
                 break;
 
+            case 'wikiContent':
+                self::wikiContent($DIC);
+                break;
+
             default:
                 self::sendJson([
                     'status' => 'error',
@@ -1223,6 +1227,61 @@ document.addEventListener('DOMContentLoaded', function () {
                 ], 400);
                 break;
         }
+    }
+
+    /**
+     * Liefert die Seiten eines Wikis als COPage-XML (Legacy-API, ILIAS 9 bis 11).
+     * Der Scormer wandelt das XML selbst in Text um.
+     *
+     * Fehlercodes: 400 (ungültig oder kein Wiki), 403 (kein Leserecht), 404 (nicht gefunden),
+     * 501 mit code=wiki_read_unsupported, wenn die ILIAS-Legacy-API nicht wie erwartet antwortet.
+     */
+    private static function wikiContent($DIC): void
+    {
+        $wikiRefId = (int) ($_GET['wiki_ref_id'] ?? 0);
+        if ($wikiRefId <= 0) {
+            self::sendJson(['status' => 'error', 'message' => 'Ungültige wiki_ref_id'], 400);
+            return;
+        }
+
+        if (!class_exists('ilScormerWikiContentReader')) {
+            require_once __DIR__ . '/class.ilScormerWikiContentReader.php';
+        }
+        $maxPages = (int) ($_GET['max_pages'] ?? ilScormerWikiContentReader::DEFAULT_MAX_PAGES);
+
+        try {
+            $data = (new ilScormerWikiContentReader())->read($wikiRefId, $maxPages);
+        } catch (\RuntimeException $e) {
+            $code = (int) $e->getCode();
+            if (in_array($code, [400, 403, 404], true)) {
+                self::sendJson(['status' => 'error', 'message' => $e->getMessage()], $code);
+                return;
+            }
+            self::sendWikiReadUnsupported($DIC, $e);
+            return;
+        } catch (\Throwable $e) {
+            self::sendWikiReadUnsupported($DIC, $e);
+            return;
+        }
+
+        self::sendJson(['status' => 'ok', 'data' => $data]);
+    }
+
+    private static function sendWikiReadUnsupported($DIC, \Throwable $e): void
+    {
+        try {
+            $DIC->logger()->root()->error(
+                'Scormer wikiContent fehlgeschlagen: ' . get_class($e) . ': ' . $e->getMessage()
+            );
+        } catch (\Throwable $ignored) {
+            // Logging darf die Antwort nicht verhindern.
+        }
+
+        self::sendJson([
+            'status' => 'error',
+            'code' => 'wiki_read_unsupported',
+            'message' => 'Wiki-Inhalte können mit dieser ILIAS-Version nicht gelesen werden.',
+        ], 501);
     }
 
     /**
