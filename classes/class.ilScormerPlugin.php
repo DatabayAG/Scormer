@@ -17,5 +17,31 @@ class ilScormerPlugin extends ilRepositoryObjectPlugin
 	{
 		return "Scormer";
 	}
+
+	/**
+	 * Liefert die Plugin-Version aus plugin.php (einzige Versionsquelle).
+	 * Der Wert wird direkt aus der Datei gelesen, da die Konstante xsco_version
+	 * nur beim Einlesen von plugin.php durch ILIAS gesetzt wird.
+	 */
+	public static function getPluginVersion(): string
+	{
+		static $version = null;
+		if ($version !== null) {
+			return $version;
+		}
+
+		$version = '';
+		if (defined('xsco_version')) {
+			$version = (string) constant('xsco_version');
+		} else {
+			$source = @file_get_contents(dirname(__DIR__) . '/plugin.php');
+			if (is_string($source)
+				&& preg_match('/define\(\s*[\'"]xsco_version[\'"]\s*,\s*[\'"]([^\'"]+)[\'"]\s*\)/', $source, $m) === 1) {
+				$version = $m[1];
+			}
+		}
+
+		return $version;
+	}
 }
 ?>

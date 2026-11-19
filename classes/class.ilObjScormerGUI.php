@@ -41,6 +41,17 @@ class ilObjScormerGUI extends ilObjectPluginGUI
         'ai_audio_model' => 'eleven_multilingual_v2',
     ];
 
+    /**
+     * Typen, die der ILIAS-Baum im Scormer zum Durchklicken anzeigt.
+     */
+    private const REPO_CONTAINER_TYPES = ['root', 'cat', 'crs', 'grp', 'fold'];
+
+    /**
+     * Typen, die im Scormer ausgewählt werden dürfen. Weitere Inhaltstypen
+     * hier ergänzen (und im Scormer in ALLOWED_ILIAS_SOURCE_TYPES).
+     */
+    private const REPO_SELECTABLE_TYPES = ['wiki'];
+
     protected $activeCmd = "projects";
     protected $ScormerBaseUrl = "https://scormer.iliasnet.de";
     protected $ScormerAccessKeyEditor = "";
@@ -939,6 +950,7 @@ document.addEventListener('DOMContentLoaded', function () {
             'ref_id' => $_GET['ref_id'],
             'title' => $this->object->getTitle(),
             'goto_link' => $this->buildIliasGotoLink(),
+            'plugin_version' => ilScormerPlugin::getPluginVersion(),
 
         ], $this->getAiFieldsForToken());
 
@@ -996,6 +1008,7 @@ document.addEventListener('DOMContentLoaded', function () {
             'project_uuid' => $projectUuid,
             'ref_id' => $_GET['ref_id'],
             'goto_link' => $this->buildIliasGotoLink(),
+            'plugin_version' => ilScormerPlugin::getPluginVersion(),
         ];
 
         $ch = curl_init($scormerUrl . '/api/auth/preview-capability');
@@ -1199,6 +1212,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 ]);
                 break;
 
+            case 'repoChildren':
+                self::repoChildren($ilAccess, $DIC);
+                break;
+
             default:
                 self::sendJson([
                     'status' => 'error',
@@ -1206,5 +1223,62 @@ document.addEventListener('DOMContentLoaded', function () {
                 ], 400);
                 break;
         }
+    }
+
+    /**
+     * Liefert eine Ebene des Repository-Baums für den aktuellen User.
+     * Es werden nur sichtbare Knoten der Container- und Inhaltstypen ausgeliefert.
+     */
+    private static function repoChildren($ilAccess, $DIC): void
+    {
+        $parentRefId = (int) ($_GET['parent_ref_id'] ?? 1);
+        if ($parentRefId <= 0) {
+            self::sendJson(['status' => 'error', 'message' => 'Ungültige parent_ref_id'], 400);
+            return;
+        }
+
+        $parentType = ilObject::_lookupType($parentRefId, true);
+        if (!in_array($parentType, self::REPO_CONTAINER_TYPES, true)) {
+            self::sendJson(['status' => 'error', 'message' => 'Knoten ist kein Container'], 400);
+            return;
+        }
+
+        if (!$ilAccess->checkAccess('visible', '', $parentRefId)) {
+            self::sendJson(['status' => 'error', 'message' => 'Kein Zugriff'], 403);
+            return;
+        }
+
+        $nodes = [];
+        foreach ($DIC->repositoryTree()->getChilds($parentRefId) as $child) {
+            $type = (string) ($child['type'] ?? '');
+            $isContainer = in_array($type, self::REPO_CONTAINER_TYPES, true);
+            $isSelectableType = in_array($type, self::REPO_SELECTABLE_TYPES, true);
+            if (!$isContainer && !$isSelectableType) {
+                continue;
+            }
+
+            $childRefId = (int) $child['child'];
+            if (!$ilAccess->checkAccess('visible', '', $childRefId)) {
+                continue;
+            }
+
+            $nodes[] = [
+                'ref_id'     => $childRefId,
+                'obj_id'     => (int) $child['obj_id'],
+                'title'      => (string) $child['title'],
+                'type'       => $type,
+                'expandable' => $isContainer,
+                'selectable' => $isSelectableType && $ilAccess->checkAccess('read', '', $childRefId),
+            ];
+        }
+
+        self::sendJson([
+            'status' => 'ok',
+            'data' => [
+                'parent_ref_id'    => $parentRefId,
+                'selectable_types' => self::REPO_SELECTABLE_TYPES,
+                'nodes'            => $nodes,
+            ],
+        ]);
     }
 }
