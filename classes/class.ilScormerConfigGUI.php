@@ -515,6 +515,8 @@ document.querySelectorAll('.scormerconfiglink').forEach(function(el) {
             'user_id' => (string) $ilUser->getId(),
             'user_name' => $ilUser->getLogin(),
             'session_id' => session_id(),
+            'plugin_version' => ilScormerPlugin::getPluginVersion(),
+            'ilias_version' => ilScormerPlugin::getIliasVersion(),
         ], $this->buildAiFieldsForToken($config));
 
         $ch = curl_init($scormerUrl . '/api/auth/token');

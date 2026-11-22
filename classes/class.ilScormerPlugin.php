@@ -43,5 +43,22 @@ class ilScormerPlugin extends ilRepositoryObjectPlugin
 
 		return $version;
 	}
+
+	/**
+	 * Version der ILIAS-Installation (z. B. "9.5"), wird an Scormer uebermittelt.
+	 */
+	public static function getIliasVersion(): string
+	{
+		foreach (['ILIAS_VERSION_NUMERIC', 'ILIAS_VERSION'] as $constant) {
+			if (defined($constant)) {
+				$value = trim((string) constant($constant));
+				if ($value !== '') {
+					return $value;
+				}
+			}
+		}
+
+		return '';
+	}
 }
 ?>

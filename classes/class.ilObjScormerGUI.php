@@ -966,6 +966,7 @@ document.addEventListener('DOMContentLoaded', function () {
             'title' => $this->object->getTitle(),
             'goto_link' => $this->buildIliasGotoLink(),
             'plugin_version' => ilScormerPlugin::getPluginVersion(),
+            'ilias_version' => ilScormerPlugin::getIliasVersion(),
 
         ], $this->getAiFieldsForToken());
 
