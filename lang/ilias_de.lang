@@ -64,6 +64,7 @@ ai_image_model#:#Modell (Bildgenerierung)
 ai_audio_section#:#Audiogenerierung
 ai_audio_provider#:#KI-Anbieter (Audio)
 ai_provider_elevenlabs#:#ElevenLabs
+ai_provider_openai_audio#:#OpenAI (Text-to-Speech)
 ai_audio_endpoint_url#:#Endpunkt-URL (Audiogenerierung)
 ai_audio_api_key#:#API-Key (Audiogenerierung)
 ai_audio_model#:#Modell (Audiogenerierung)

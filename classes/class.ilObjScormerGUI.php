@@ -39,6 +39,9 @@ class ilObjScormerGUI extends ilObjectPluginGUI
         'ai_audio_endpoint_url' => 'https://api.elevenlabs.io/v1/text-to-speech/',
         'ai_audio_api_key' => '',
         'ai_audio_model' => 'eleven_multilingual_v2',
+        'ai_audio_openai_endpoint_url' => 'https://api.openai.com/v1/audio/speech',
+        'ai_audio_openai_api_key' => '',
+        'ai_audio_openai_model' => 'gpt-4o-mini-tts',
     ];
 
     /**
@@ -69,6 +72,9 @@ class ilObjScormerGUI extends ilObjectPluginGUI
     protected $AiAudioEndpointUrl = "https://api.elevenlabs.io/v1/text-to-speech/";
     protected $AiAudioApiKey = "";
     protected $AiAudioModel = "eleven_multilingual_v2";
+    protected $AiAudioOpenaiEndpointUrl = "https://api.openai.com/v1/audio/speech";
+    protected $AiAudioOpenaiApiKey = "";
+    protected $AiAudioOpenaiModel = "gpt-4o-mini-tts";
     protected $proxyTarget = "";
     protected $listTarget = "";
     protected $apiTarget = "";
@@ -393,12 +399,15 @@ class ilObjScormerGUI extends ilObjectPluginGUI
         $this->AiImageModel = (string) $config['ai_image_model'];
 
         $aiAudioProvider = (string) $config['ai_audio_provider'];
-        $this->AiAudioProvider = in_array($aiAudioProvider, ['databay', 'elevenlabs'], true)
+        $this->AiAudioProvider = in_array($aiAudioProvider, ['databay', 'elevenlabs', 'openai'], true)
             ? $aiAudioProvider
             : self::DEFAULT_SCORMER_CONFIG['ai_audio_provider'];
         $this->AiAudioEndpointUrl = rtrim((string) $config['ai_audio_endpoint_url'], '/') . '/';
         $this->AiAudioApiKey = (string) $config['ai_audio_api_key'];
         $this->AiAudioModel = (string) $config['ai_audio_model'];
+        $this->AiAudioOpenaiEndpointUrl = rtrim((string) $config['ai_audio_openai_endpoint_url'], '/');
+        $this->AiAudioOpenaiApiKey = (string) $config['ai_audio_openai_api_key'];
+        $this->AiAudioOpenaiModel = (string) $config['ai_audio_openai_model'];
     }
 
     private function getOrCreateProjectData(): array
@@ -908,7 +917,9 @@ document.addEventListener('DOMContentLoaded', function () {
         $fields = [
             'ai_provider' => $aiProvider,
             'ai_image_provider' => $this->AiImageProvider === 'openai' ? 'openai' : 'default',
-            'ai_audio_provider' => $this->AiAudioProvider === 'elevenlabs' ? 'elevenlabs' : 'default',
+            'ai_audio_provider' => in_array($this->AiAudioProvider, ['elevenlabs', 'openai'], true)
+                ? $this->AiAudioProvider
+                : 'default',
         ];
 
         if (in_array($this->AiTextProvider, ['openai', 'anthropic'], true)) {
@@ -927,6 +938,10 @@ document.addEventListener('DOMContentLoaded', function () {
             $fields['ai_audio_endpoint_url'] = $this->AiAudioEndpointUrl;
             $fields['ai_audio_api_key'] = $this->AiAudioApiKey;
             $fields['ai_audio_model'] = $this->AiAudioModel;
+        } elseif ($this->AiAudioProvider === 'openai') {
+            $fields['ai_audio_endpoint_url'] = $this->AiAudioOpenaiEndpointUrl;
+            $fields['ai_audio_api_key'] = $this->AiAudioOpenaiApiKey;
+            $fields['ai_audio_model'] = $this->AiAudioOpenaiModel;
         }
 
         return $fields;

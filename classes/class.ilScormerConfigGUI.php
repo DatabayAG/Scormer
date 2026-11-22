@@ -29,6 +29,9 @@ class ilScormerConfigGUI extends ilPluginConfigGUI
         'ai_audio_endpoint_url' => 'https://api.elevenlabs.io/v1/text-to-speech/',
         'ai_audio_api_key' => '',
         'ai_audio_model' => 'eleven_multilingual_v2',
+        'ai_audio_openai_endpoint_url' => 'https://api.openai.com/v1/audio/speech',
+        'ai_audio_openai_api_key' => '',
+        'ai_audio_openai_model' => 'gpt-4o-mini-tts',
     ];
 
     /**
@@ -202,6 +205,22 @@ document.querySelectorAll('.scormerconfiglink').forEach(function(el) {
         $optAudioElevenlabs->addSubItem($aiAudioModel);
 
         $aiAudioProvider->addOption($optAudioElevenlabs);
+
+        $optAudioOpenai = new ilRadioOption($pl->txt("ai_provider_openai_audio"), "openai");
+
+        $aiAudioOpenaiEndpointUrl = new ilTextInputGUI(
+            $pl->txt("ai_audio_endpoint_url"),
+            "ai_audio_openai_endpoint_url"
+        );
+        $optAudioOpenai->addSubItem($aiAudioOpenaiEndpointUrl);
+
+        $aiAudioOpenaiApiKey = new ilTextInputGUI($pl->txt("ai_audio_api_key"), "ai_audio_openai_api_key");
+        $optAudioOpenai->addSubItem($aiAudioOpenaiApiKey);
+
+        $aiAudioOpenaiModel = new ilTextInputGUI($pl->txt("ai_audio_model"), "ai_audio_openai_model");
+        $optAudioOpenai->addSubItem($aiAudioOpenaiModel);
+
+        $aiAudioProvider->addOption($optAudioOpenai);
         $form->addItem($aiAudioProvider);
 
         $form->addCommandButton("save", $DIC->language()->txt("save"));
@@ -278,7 +297,7 @@ document.querySelectorAll('.scormerconfiglink').forEach(function(el) {
 
     private function normalizeAiAudioProvider(string $provider): string
     {
-        if (!in_array($provider, ['databay', 'elevenlabs'], true)) {
+        if (!in_array($provider, ['databay', 'elevenlabs', 'openai'], true)) {
             return self::DEFAULT_CONFIG['ai_audio_provider'];
         }
 
@@ -335,6 +354,22 @@ document.querySelectorAll('.scormerconfiglink').forEach(function(el) {
                 ) . '/',
                 'ai_audio_api_key' => $this->getAiConfigValue($form, "ai_audio_api_key", $existing, $aiAudioProvider),
                 'ai_audio_model' => $this->getAiConfigValue($form, "ai_audio_model", $existing, $aiAudioProvider),
+                'ai_audio_openai_endpoint_url' => rtrim(
+                    $this->getAiConfigValue($form, "ai_audio_openai_endpoint_url", $existing, $aiAudioProvider),
+                    "/"
+                ),
+                'ai_audio_openai_api_key' => $this->getAiConfigValue(
+                    $form,
+                    "ai_audio_openai_api_key",
+                    $existing,
+                    $aiAudioProvider
+                ),
+                'ai_audio_openai_model' => $this->getAiConfigValue(
+                    $form,
+                    "ai_audio_openai_model",
+                    $existing,
+                    $aiAudioProvider
+                ),
             ];
 
             $storage->put(
@@ -425,7 +460,9 @@ document.querySelectorAll('.scormerconfiglink').forEach(function(el) {
         $fields = [
             'ai_provider' => $this->mapTextProviderForToken($aiTextProvider),
             'ai_image_provider' => $aiImageProvider === 'openai' ? 'openai' : 'default',
-            'ai_audio_provider' => $aiAudioProvider === 'elevenlabs' ? 'elevenlabs' : 'default',
+            'ai_audio_provider' => in_array($aiAudioProvider, ['elevenlabs', 'openai'], true)
+                ? $aiAudioProvider
+                : 'default',
         ];
 
         if (in_array($aiTextProvider, ['openai', 'anthropic'], true)) {
@@ -444,6 +481,10 @@ document.querySelectorAll('.scormerconfiglink').forEach(function(el) {
             $fields['ai_audio_endpoint_url'] = rtrim((string) ($config['ai_audio_endpoint_url'] ?? ''), '/') . '/';
             $fields['ai_audio_api_key'] = (string) ($config['ai_audio_api_key'] ?? '');
             $fields['ai_audio_model'] = (string) ($config['ai_audio_model'] ?? '');
+        } elseif ($aiAudioProvider === 'openai') {
+            $fields['ai_audio_endpoint_url'] = rtrim((string) ($config['ai_audio_openai_endpoint_url'] ?? ''), '/');
+            $fields['ai_audio_api_key'] = (string) ($config['ai_audio_openai_api_key'] ?? '');
+            $fields['ai_audio_model'] = (string) ($config['ai_audio_openai_model'] ?? '');
         }
 
         return $fields;
